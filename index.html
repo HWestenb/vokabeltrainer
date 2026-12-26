@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f5c4d">
+<title>Vokabeltrainer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root { --bg:#f3f5f1; --card:#fff; --ink:#1c2622; --soft:#5a6862; --line:#d3dad4; --main:#1f5c4d; --on:#fff; --good:#23714a; --bad:#a8392f; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#131916; --card:#1e2622; --ink:#e8eeea; --soft:#a0aea7; --line:#36423c; --main:#8accb6; --on:#10201a; --good:#7fd0a2; --bad:#f0998f; }
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.45 system-ui,sans-serif; }
+main { max-width:520px; margin:0 auto; padding:20px 16px 32px; }
+h1 { font-size:24px; margin:0 0 16px; }
+h2 { font-size:18px; margin:28px 0 8px; }
+p { margin:8px 0; }
+.soft { color:var(--soft); font-size:15px; }
+button, .file { display:block; width:100%; min-height:52px; padding:12px 16px; margin:10px 0; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); font:inherit; text-align:center; cursor:pointer; }
+button.main { background:var(--main); border-color:var(--main); color:var(--on); font-weight:600; }
+button.link { border:0; background:none; color:var(--soft); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, .file:focus-within { outline:3px solid var(--main); outline-offset:2px; }
+.file input { position:absolute; opacity:0; width:1px; height:1px; }
+.row { display:flex; gap:10px; }
+.row > * { flex:1; }
+label.opt { display:flex; align-items:center; justify-content:center; min-height:48px; border:1px solid var(--line); border-radius:10px; background:var(--card); margin:5px 0; padding:6px; text-align:center; }
+label.opt input { position:absolute; opacity:0; }
+label.opt:has(:checked) { border-color:var(--main); box-shadow:inset 0 0 0 1px var(--main); font-weight:600; }
+label.opt:has(:focus-visible) { outline:3px solid var(--main); outline-offset:2px; }
+#card { background:var(--card); border:1px solid var(--line); border-radius:14px; min-height:230px; padding:24px 18px; margin:14px 0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; overflow-wrap:anywhere; }
+#question { font-size:29px; font-weight:600; line-height:1.25; }
+#answer { font-size:23px; margin-top:18px; padding-top:18px; border-top:1px solid var(--line); width:100%; }
+#verdict { min-height:26px; text-align:center; font-weight:600; }
+.good { color:var(--good); } .bad { color:var(--bad); }
+input[type=text], textarea { width:100%; padding:13px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); font:inherit; }
+textarea { min-height:130px; }
+table { width:100%; border-collapse:collapse; font-size:15px; }
+td { padding:8px 4px; border-top:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; width:50%; }
+#msg { padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+.bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+.bar div { height:100%; background:var(--main); }
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <h1>Vokabeltrainer</h1>
+  <p id="msg" role="status" hidden></p>
+  <div id="learn">
+    <p id="stats"></p>
+    <div class="row" role="radiogroup" aria-label="Richtung">
+      <label class="opt"><input type="radio" name="dir" value="es">Spanisch → Deutsch</label>
+      <label class="opt"><input type="radio" name="dir" value="de">Deutsch → Spanisch</label>
+    </div>
+    <div class="row" role="radiogroup" aria-label="Abfrageart">
+      <label class="opt"><input type="radio" name="mode" value="card">Aufdecken</label>
+      <label class="opt"><input type="radio" name="mode" value="type">Eintippen</label>
+    </div>
+    <button class="main" id="start"></button>
+  </div>
+  <h2>Vokabeln laden</h2>
+  <p class="soft">Bereits vorhandene Wörter behalten ihren Lernstand.</p>
+  <label class="file">txt-Datei auswählen<input type="file" id="file" accept=".txt,.json,text/plain,application/json"></label>
+  <details><summary>Oder Text einfügen</summary>
+    <textarea id="paste" aria-label="Vokabeltext"></textarea>
+    <button id="pasteBtn">Übernehmen</button>
+  </details>
+  <div id="manage">
+    <h2>Meine Vokabeln</h2>
+    <input type="text" id="search" placeholder="Suchen" aria-label="Vokabeln suchen">
+    <table><tbody id="list"></tbody></table>
+    <p class="soft" id="more"></p>
+    <h2>Sicherung</h2>
+    <p class="soft">Speichert Vokabeln und Lernstand als Datei. Zurückspielen geht über „txt-Datei auswählen“.</p>
+    <button id="export">Sicherung speichern</button>
+    <button class="link" id="wipe">Alle Vokabeln löschen</button>
+  </div>
+</section>
+
+<section id="quiz" hidden>
+  <p class="soft" id="count"></p>
+  <div class="bar"><div id="bar"></div></div>
+  <div id="card"><div id="question"></div><div id="answer" hidden></div></div>
+  <p id="verdict" role="status"></p>
+  <button class="main" id="show">Aufdecken</button>
+  <form id="form" autocomplete="off">
+    <input type="text" id="input" aria-label="Deine Antwort" placeholder="Antwort" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button class="main">Prüfen</button>
+  </form>
+  <div class="row" id="grade"><button id="no">Nicht gewusst</button><button id="yes" class="main">Gewusst</button></div>
+  <div id="after"><button class="main" id="next">Weiter</button><button class="link" id="override">Meine Antwort war doch richtig</button></div>
+  <button class="link" id="quit">Beenden</button>
+</section>
+
+<section id="done" hidden>
+  <h1>Runde geschafft</h1>
+  <p id="result"></p>
+  <button class="main" id="home2">Zur Übersicht</button>
+</section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const KEY = 'vokabeltrainer', ROUND = 20, NEW = 5; // NEW: reservierte Plätze für neue Wörter je Runde
+const WAIT = [0, 1, 2, 5, 10, 30]; // Tage bis zur Wiederholung je Fach
+let db = { words: [], dir: 'es', mode: 'card' };
+let storageOk = true;
+try { const s = localStorage.getItem(KEY); if (s) db = JSON.parse(s); } catch (e) { storageOk = false; }
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); storageOk = true; }
+  catch (e) { storageOk = false; say('Achtung: Dieser Browser kann den Lernstand hier nicht speichern.'); }
+}
+function say(t) { $('msg').textContent = t; $('msg').hidden = !t; }
+const today = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };
+const parts = s => s.split(/[,;]/).map(x => x.trim()).filter(Boolean);
+
+/* Format: Spanisch / evtl. "m." oder "f." / evtl. Leerzeile / Deutsch / Leerzeilen */
+const isGender = s => s.includes('.') && /^(?:(?:m|f|n|pl|sg|mf|adj|adv)\b\.?[\s\/,]*)+$/i.test(s);
+function parse(text) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).map(l => l.normalize('NFC').replace(/[\s\u200B]+/g, ' ').trim());
+  const raw = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
+  const hasBlanks = lines.includes('');
+  const out = []; let cur = null, blank = true;
+  lines.forEach((l, i) => {
+    if (!l || /^mehr anzeigen$/i.test(l)) { blank = true; return; } // Rest von kopierten Webseiten
+    if (!cur || cur.de) {
+      const pair = raw[i].match(/^\s*(.+?)\s*(?:\t|=)\s*(.+?)\s*$/);
+      if (pair) { out.push({ es: pair[1].normalize('NFC'), g: '', de: pair[2].normalize('NFC') }); cur = null; }
+      else if (cur && hasBlanks && !blank) cur.de += ' ' + l; // mehrzeilige Übersetzung
+      else { cur = { es: l, g: '', de: '' }; out.push(cur); }
+    } else if (!cur.g && isGender(l)) cur.g = l;
+    else cur.de = l;
+    blank = false;
+  });
+  const map = new Map(); let bad = 0;
+  for (const w of out) {
+    if (!w.de) { bad++; continue; }
+    const k = w.es + '|' + w.g, old = map.get(k);
+    if (old) old.de = [...new Set([...parts(old.de), ...parts(w.de)])].join(', ');
+    else map.set(k, w);
+  }
+  return { words: [...map.values()], bad };
+}
+function addWords(text) {
+  const { words, bad } = parse(text);
+  if (!words.length) return say('Keine Vokabeln gefunden. Bitte prüfe das Format der Datei.');
+  const have = new Map(db.words.map(w => [w.es + '|' + w.g, w]));
+  let added = 0;
+  const inFile = new Set(words.map(w => w.es + '|' + w.g));
+  for (const w of words) {
+    let old = have.get(w.es + '|' + w.g);
+    // Geschlecht wurde ergänzt oder entfernt: vorhandenen Eintrag samt Lernstand übernehmen
+    if (!old) {
+      const same = db.words.filter(x => x.es === w.es && !inFile.has(x.es + '|' + x.g));
+      if (same.length === 1) { old = same[0]; old.g = w.g; }
+    }
+    if (old) old.de = w.de; else { db.words.push({ ...w, p: {} }); added++; }
+  }
+  say(`${words.length} Vokabeln gelesen, davon ${added} neu.` + (bad ? ` ${bad} Eintrag ohne Übersetzung übersprungen.` : ''));
+  save(); render();
+}
+function decode(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+}
+function restore(text) {
+  let d; try { d = JSON.parse(text); } catch (e) { return false; }
+  if (!d || !Array.isArray(d.words)) return false;
+  const ok = d.words.every(w => w && typeof w.es === 'string' && typeof w.de === 'string');
+  if (!ok) { say('Diese Sicherung ist beschädigt.'); return true; }
+  if (db.words.length && !confirm('Aktuelle Vokabeln und Lernstand durch die Sicherung ersetzen?')) return true;
+  db = { words: d.words.map(w => ({ es: w.es, g: w.g || '', de: w.de, p: w.p || {} })), dir: d.dir === 'de' ? 'de' : 'es', mode: d.mode === 'type' ? 'type' : 'card' };
+  say('Sicherung zurückgespielt.'); save(); render(); return true;
+}
+
+/* Übersicht */
+const prog = w => w.p[db.dir] || { b: 0, d: 0 };
+const due = () => db.words.filter(w => prog(w).b && prog(w).d <= today());
+const fresh = () => db.words.filter(w => !prog(w).b);
+function render() {
+  const n = db.words.length;
+  $('learn').hidden = $('manage').hidden = !n;
+  document.querySelectorAll('input[type=radio]').forEach(r => r.checked = db[r.name] === r.value);
+  const d = due().length, f = fresh().length, known = db.words.filter(w => prog(w).b >= 4).length;
+  $('stats').textContent = `${n} Vokabeln: ${d} zu wiederholen, ${f} neu, ${known} sicher gekonnt`;
+  $('start').textContent = d + f ? `Lernen (${Math.min(ROUND, d + f)} ${d + f === 1 ? 'Wort' : 'Wörter'})` : 'Heute alles erledigt – trotzdem üben';
+  renderList();
+}
+function renderList() {
+  const q = plain($('search').value), hit = db.words.filter(w => !q || plain(w.es).includes(q) || plain(w.de).includes(q));
+  $('list').replaceChildren(...hit.slice(0, 50).map(w => {
+    const tr = document.createElement('tr');
+    for (const t of [esText(w), w.de]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+    return tr;
+  }));
+  $('more').textContent = hit.length > 50 ? `50 von ${hit.length} angezeigt. Nutze die Suche für den Rest.` : hit.length ? '' : 'Nichts gefunden.';
+}
+const esText = w => w.es + (w.g ? ` (${w.g})` : '');
+
+/* Abfrage */
+let queue = [], cur, total, finished, right, missed, extra, pending;
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function view(id) { for (const s of ['home', 'quiz', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); }
+function start() {
+  const d = shuffle(due()), f = shuffle(fresh());
+  const n = Math.min(f.length, Math.max(NEW, ROUND - d.length));
+  queue = [...d.slice(0, ROUND - n), ...f.slice(0, n)];
+  extra = !queue.length;
+  if (extra) queue = shuffle([...db.words]).slice(0, ROUND);
+  shuffle(queue);
+  total = queue.length; finished = right = 0; missed = new Set();
+  say(''); history.pushState({ quiz: 1 }, ''); view('quiz'); ask();
+}
+function ask() {
+  if (!queue.length) {
+    $('result').textContent = `${right} von ${total} Wörtern auf Anhieb gewusst.`;
+    return view('done');
+  }
+  cur = queue.shift();
+  const typing = db.mode === 'type';
+  $('count').textContent = `${finished} von ${total} geschafft`;
+  $('bar').style.width = finished / total * 100 + '%';
+  $('question').textContent = db.dir === 'es' ? esText(cur) : cur.de;
+  $('answer').textContent = db.dir === 'es' ? cur.de : esText(cur);
+  $('answer').hidden = $('grade').hidden = $('after').hidden = true;
+  $('verdict').textContent = ''; $('input').value = '';
+  $('show').hidden = typing; $('form').hidden = !typing;
+  if (typing) $('input').focus();
+}
+function grade(ok) {
+  const p = prog(cur);
+  if (!ok) { missed.add(cur); cur.p[db.dir] = { b: 1, d: today() }; queue.splice(Math.min(4, queue.length), 0, cur); }
+  else {
+    finished++;
+    if (missed.has(cur)) cur.p[db.dir] = { b: 1, d: today() + 1 };
+    else { right++; if (!extra) { const b = Math.min(p.b + 1, 5); cur.p[db.dir] = { b, d: today() + WAIT[b] }; } }
+  }
+  save(); ask();
+}
+const tidy = s => s.toLowerCase().normalize('NFC').replace(/\([^)]*\)/g, ' ').replace(/[¡!¿?.,;:"„“”…]/g, ' ').replace(/\s+/g, ' ').trim();
+const plain = s => tidy(s).replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function check(input) {
+  const sol = db.dir === 'es' ? cur.de : cur.es, all = [sol, ...parts(sol)];
+  const given = [input, ...(db.dir === 'es' ? parts(input) : [])];
+  const every = f => {
+    const ok = new Set(all.map(f).filter(Boolean));
+    if (ok.has(f(input))) return true;
+    const g = given.slice(1).map(f).filter(Boolean);
+    return g.length > 0 && g.every(x => ok.has(x));
+  };
+  return every(tidy) ? 2 : every(plain) ? 1 : 0;
+}
+
+$('start').onclick = start;
+$('show').onclick = () => { $('answer').hidden = $('grade').hidden = false; $('show').hidden = true; };
+$('yes').onclick = () => grade(true);
+$('no').onclick = () => grade(false);
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const r = check($('input').value); pending = r > 0;
+  $('verdict').className = r ? 'good' : 'bad';
+  $('verdict').textContent = r === 2 ? 'Richtig' : r ? 'Richtig, achte auf Akzente und Umlaute' : $('input').value.trim() ? `Leider falsch: ${$('input').value.trim()}` : 'Nicht gewusst';
+  $('answer').hidden = $('after').hidden = false; $('form').hidden = true;
+  $('override').hidden = r > 0 || !$('input').value.trim();
+  $('next').focus();
+};
+$('next').onclick = () => grade(pending);
+$('override').onclick = () => grade(true);
+$('quit').onclick = $('home2').onclick = () => history.back();
+window.onpopstate = () => { view('home'); render(); };
+document.querySelectorAll('input[type=radio]').forEach(r => r.onchange = () => { db[r.name] = r.value; save(); render(); });
+$('search').oninput = renderList;
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const t = decode(await f.arrayBuffer()); if (!restore(t)) addWords(t); }
+  catch (err) { say('Die Datei konnte nicht gelesen werden.'); }
+  e.target.value = ''; scrollTo(0, 0);
+};
+$('pasteBtn').onclick = () => { addWords($('paste').value); $('paste').value = ''; scrollTo(0, 0); };
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' }));
+  a.download = 'vokabeln-sicherung.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+$('wipe').onclick = () => { if (confirm('Alle Vokabeln und den Lernstand löschen?')) { db.words = []; save(); say('Alle Vokabeln gelöscht.'); render(); scrollTo(0, 0); } };
+
+if (history.state) history.replaceState(null, '');
+render();
+if (!storageOk) say('Achtung: Dieser Browser kann den Lernstand hier nicht speichern.');
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
